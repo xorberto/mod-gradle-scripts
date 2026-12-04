@@ -1,0 +1,54 @@
+plugins {
+    id 'groovy'
+    id 'java-gradle-plugin'
+    id 'maven-publish'
+}
+
+group = 'io.github.xorberto'
+version = '1.0.0'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+}
+
+tasks.withType(GroovyCompile).configureEach {
+    options.encoding = 'UTF-8'
+    sourceCompatibility = '17'
+    targetCompatibility = '17'
+}
+
+gradlePlugin {
+    plugins {
+        mod {
+            id = 'io.github.xorberto.mod'
+            implementationClass = 'io.github.xorberto.modgradle.ModPlugin'
+            displayName = 'Minecraft Mod Build Script'
+            description = 'Shared Gradle configuration for multi-loader Minecraft mods (Common, Fabric, Quilt, NeoForge, Forge, Bukkit, Paper).'
+        }
+        taskutils {
+            id = 'io.github.xorberto.taskutils'
+            implementationClass = 'io.github.xorberto.modgradle.TaskUtilsPlugin'
+            displayName = 'Gradle Task Utilities'
+            description = 'Helper functions for running Gradle tasks and commands across multi-project builds.'
+        }
+    }
+}
+
+publishing {
+    repositories {
+        maven {
+            name = 'GitHubPackages'
+            url = uri('https://maven.pkg.github.com/xorberto/mod-gradle-scripts')
+            credentials {
+                username = project.findProperty('gpr.user') ?: System.getenv('GITHUB_ACTOR')
+                password = project.findProperty('gpr.key') ?: System.getenv('GITHUB_TOKEN')
+            }
+        }
+    }
+}
