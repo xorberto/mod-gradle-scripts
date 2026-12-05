@@ -326,9 +326,10 @@ if (is_fabric || is_quilt) {
     }
 
     // Access widener & IDE run configs
+    def loaderLabel = is_quilt ? 'Quilt' : 'Fabric'
+    def syncTaskName = is_quilt ? 'quiltIdeSync' : 'fabricIdeSync'
     loom {
         runs {
-            def loaderLabel = is_quilt ? 'Quilt' : 'Fabric'
             client {
                 setConfigName("${loaderLabel} Client")
             }
@@ -336,14 +337,24 @@ if (is_fabric || is_quilt) {
                 setConfigName("${loaderLabel} Server")
             }
             configureEach {
-                ideConfigGenerated = true
-                preferGradleTask = true
+                ideConfigGenerated = false
             }
         }
         if (enable_accesswideners && accesswidener_file != null && accesswidener_file.exists()) {
             accessWidenerPath = accesswidener_file
         }
     }
+
+    tasks.register(syncTaskName) {
+        group = 'ide'
+        doLast {
+            writeIdeaGradleRunConfigs(loaderLabel, loom.runs.collect { it.name })
+        }
+    }
+    tasks.matching { it.name == 'ideaSyncTask' }.configureEach {
+        finalizedBy(syncTaskName)
+    }
+    scheduleIdeaSyncTask(syncTaskName)
 }
 
 // Common (NeoForm) configuration
@@ -357,44 +368,7 @@ if (is_common) {
 
     tasks.named('neoForgeIdeSync').configure {
         doLast {
-            def ideaDir = rootProject.file('.idea')
-            if (!ideaDir.exists()) {
-                return
-            }
-            def runConfigsDir = new File(ideaDir, 'runConfigurations')
-            runConfigsDir.mkdirs()
-            def projectSuffix = project.path == ':' ? '' : project.path.replace(':', '_')
-            neoForge.runs.each { run ->
-                def runCap = run.name.capitalize()
-                def displayName = project.path == ':' ? "NeoForge ${runCap}" : "NeoForge ${runCap} (${project.path})"
-                def taskPath = project.path == ':' ? ":run${runCap}" : "${project.path}:run${runCap}"
-                def outFile = new File(runConfigsDir, "NeoForge_${runCap}${projectSuffix}.xml")
-                outFile.text = """<component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="${displayName}" type="GradleRunConfiguration" factoryName="Gradle">
-    <ExternalSystemSettings>
-      <option name="executionName" />
-      <option name="externalProjectPath" value="\$PROJECT_DIR\$" />
-      <option name="externalSystemIdString" value="GRADLE" />
-      <option name="scriptParameters" value="" />
-      <option name="taskDescriptions">
-        <list />
-      </option>
-      <option name="taskNames">
-        <list>
-          <option value="${taskPath}" />
-        </list>
-      </option>
-      <option name="vmOptions" />
-    </ExternalSystemSettings>
-    <ExternalSystemDebugServerProcess>false</ExternalSystemDebugServerProcess>
-    <ExternalSystemReattachDebugProcess>true</ExternalSystemReattachDebugProcess>
-    <DebugAllEnabled>false</DebugAllEnabled>
-    <RunAsTest>false</RunAsTest>
-    <method v="2" />
-  </configuration>
-</component>
-"""
-            }
+            writeIdeaGradleRunConfigs('NeoForge', neoForge.runs.collect { it.name })
         }
     }
 }
@@ -458,44 +432,7 @@ if (is_neoforge) {
 
     tasks.named('neoForgeIdeSync').configure {
         doLast {
-            def ideaDir = rootProject.file('.idea')
-            if (!ideaDir.exists()) {
-                return
-            }
-            def runConfigsDir = new File(ideaDir, 'runConfigurations')
-            runConfigsDir.mkdirs()
-            def projectSuffix = project.path == ':' ? '' : project.path.replace(':', '_')
-            neoForge.runs.each { run ->
-                def runCap = run.name.capitalize()
-                def displayName = project.path == ':' ? "NeoForge ${runCap}" : "NeoForge ${runCap} (${project.path})"
-                def taskPath = project.path == ':' ? ":run${runCap}" : "${project.path}:run${runCap}"
-                def outFile = new File(runConfigsDir, "NeoForge_${runCap}${projectSuffix}.xml")
-                outFile.text = """<component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="${displayName}" type="GradleRunConfiguration" factoryName="Gradle">
-    <ExternalSystemSettings>
-      <option name="executionName" />
-      <option name="externalProjectPath" value="\$PROJECT_DIR\$" />
-      <option name="externalSystemIdString" value="GRADLE" />
-      <option name="scriptParameters" value="" />
-      <option name="taskDescriptions">
-        <list />
-      </option>
-      <option name="taskNames">
-        <list>
-          <option value="${taskPath}" />
-        </list>
-      </option>
-      <option name="vmOptions" />
-    </ExternalSystemSettings>
-    <ExternalSystemDebugServerProcess>false</ExternalSystemDebugServerProcess>
-    <ExternalSystemReattachDebugProcess>true</ExternalSystemReattachDebugProcess>
-    <DebugAllEnabled>false</DebugAllEnabled>
-    <RunAsTest>false</RunAsTest>
-    <method v="2" />
-  </configuration>
-</component>
-"""
-            }
+            writeIdeaGradleRunConfigs('NeoForge', neoForge.runs.collect { it.name })
         }
     }
 }
@@ -571,6 +508,14 @@ if (is_forge) {
             minecraftClasspath.from(configurations.minecraftLibrary)
         }
     }
+
+    tasks.register('forgeIdeSync') {
+        group = 'ide'
+        doLast {
+            writeIdeaGradleRunConfigs('Forge', minecraft.runs.collect { it.name })
+        }
+    }
+    scheduleIdeaSyncTask('forgeIdeSync')
 }
 
 // Dependency management
@@ -1393,4 +1338,67 @@ void disableSyncChunkWrites(File file, String key, String separator) {
     file.parentFile.mkdirs()
     file.text = lines.join('\n') + '\n'
     project.logger.lifecycle("Disabled sync chunk writes in ${project.relativePath(file)}")
+}
+
+/**
+ * Writes IntelliJ Gradle run configuration XML files for the given loader and run names.
+ */
+void writeIdeaGradleRunConfigs(String loaderLabel, Collection<String> runNames) {
+    def ideaDir = rootProject.file('.idea')
+    if (!ideaDir.exists() && !Boolean.getBoolean('idea.sync.active')) {
+        return
+    }
+    def runConfigsDir = new File(ideaDir, 'runConfigurations')
+    runConfigsDir.mkdirs()
+    def projectSuffix = project.path == ':' ? '' : project.path.replace(':', '_')
+    runNames.each { runName ->
+        def runCap = runName.capitalize()
+        def displayName = project.path == ':' ? "${loaderLabel} ${runCap}" : "${loaderLabel} ${runCap} (${project.path})"
+        def taskPath = project.path == ':' ? ":run${runCap}" : "${project.path}:run${runCap}"
+        def outFile = new File(runConfigsDir, "${loaderLabel}_${runCap}${projectSuffix}.xml")
+        outFile.text = """<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="${displayName}" type="GradleRunConfiguration" factoryName="Gradle">
+    <ExternalSystemSettings>
+      <option name="executionName" />
+      <option name="externalProjectPath" value="\$PROJECT_DIR\$" />
+      <option name="externalSystemIdString" value="GRADLE" />
+      <option name="scriptParameters" value="" />
+      <option name="taskDescriptions">
+        <list />
+      </option>
+      <option name="taskNames">
+        <list>
+          <option value="${taskPath}" />
+        </list>
+      </option>
+      <option name="vmOptions" />
+    </ExternalSystemSettings>
+    <ExternalSystemDebugServerProcess>false</ExternalSystemDebugServerProcess>
+    <ExternalSystemReattachDebugProcess>true</ExternalSystemReattachDebugProcess>
+    <DebugAllEnabled>false</DebugAllEnabled>
+    <RunAsTest>false</RunAsTest>
+    <method v="2" />
+  </configuration>
+</component>
+"""
+    }
+}
+
+/**
+ * Schedules a sync task to run automatically during IntelliJ Gradle sync.
+ */
+void scheduleIdeaSyncTask(String taskName) {
+    if (!Boolean.getBoolean('idea.sync.active')) {
+        return
+    }
+    afterEvaluate {
+        String taskPath = (project.path == ':' ? ":${taskName}" : "${project.path}:${taskName}").toString()
+        def startParameter = gradle.startParameter
+        def requests = new ArrayList(startParameter.taskRequests)
+        def alreadyScheduled = requests.any { req -> req.args.contains(taskPath) }
+        if (!alreadyScheduled) {
+            requests.add(new org.gradle.internal.DefaultTaskExecutionRequest([taskPath]))
+            startParameter.setTaskRequests(requests)
+        }
+    }
 }
