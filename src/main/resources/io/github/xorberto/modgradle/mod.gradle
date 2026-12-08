@@ -792,14 +792,10 @@ if (enable_sources_jar) {
             from(project(it).sourceSets.main.allSource)
         })
         if (licenseFile.exists()) {
-            from(licenseFile) {
-                rename { "${it}_${base.archivesName.get()}" }
-            }
+            from(licenseFile)
         }
         if (thirdPartyNoticesFile.exists()) {
-            from(thirdPartyNoticesFile) {
-                rename { "${it}_${base.archivesName.get()}" }
-            }
+            from(thirdPartyNoticesFile)
         }
     }
 }
@@ -814,28 +810,20 @@ if (enable_javadoc_jar) {
     }
     tasks.named('javadocJar', Jar).configure {
         if (licenseFile.exists()) {
-            from(licenseFile) {
-                rename { "${it}_${base.archivesName.get()}" }
-            }
+            from(licenseFile)
         }
         if (thirdPartyNoticesFile.exists()) {
-            from(thirdPartyNoticesFile) {
-                rename { "${it}_${base.archivesName.get()}" }
-            }
+            from(thirdPartyNoticesFile)
         }
     }
 }
 
 jar {
     if (!is_common && licenseFile.exists()) {
-        from(licenseFile) {
-            rename { "${it}_${base.archivesName.get()}" }
-        }
+        from(licenseFile)
     }
     if (!is_common && thirdPartyNoticesFile.exists()) {
-        from(thirdPartyNoticesFile) {
-            rename { "${it}_${base.archivesName.get()}" }
-        }
+        from(thirdPartyNoticesFile)
     }
 
     manifest {
@@ -859,14 +847,10 @@ if (use_shadow) {
             archiveClassifier = ''
         }
         if (!is_common && licenseFile.exists()) {
-            from(licenseFile) {
-                rename { "${it}_${base.archivesName.get()}" }
-            }
+            from(licenseFile)
         }
         if (!is_common && thirdPartyNoticesFile.exists()) {
-            from(thirdPartyNoticesFile) {
-                rename { "${it}_${base.archivesName.get()}" }
-            }
+            from(thirdPartyNoticesFile)
         }
         manifest {
             attributes(jarManifestAttrs)
