@@ -757,6 +757,7 @@ processResources {
 }
 
 def licenseFile = file('LICENSE').exists() ? file('LICENSE') : rootProject.file('LICENSE')
+def thirdPartyNoticesFile = file('THIRD_PARTY_NOTICES').exists() ? file('THIRD_PARTY_NOTICES') : rootProject.file('THIRD_PARTY_NOTICES')
 def jarManifestAttrs = [
         'Specification-Title'     : mod_name,
         'Specification-Vendor'    : mod_author,
@@ -795,6 +796,11 @@ if (enable_sources_jar) {
                 rename { "${it}_${base.archivesName.get()}" }
             }
         }
+        if (thirdPartyNoticesFile.exists()) {
+            from(thirdPartyNoticesFile) {
+                rename { "${it}_${base.archivesName.get()}" }
+            }
+        }
     }
 }
 
@@ -812,12 +818,22 @@ if (enable_javadoc_jar) {
                 rename { "${it}_${base.archivesName.get()}" }
             }
         }
+        if (thirdPartyNoticesFile.exists()) {
+            from(thirdPartyNoticesFile) {
+                rename { "${it}_${base.archivesName.get()}" }
+            }
+        }
     }
 }
 
 jar {
     if (!is_common && licenseFile.exists()) {
         from(licenseFile) {
+            rename { "${it}_${base.archivesName.get()}" }
+        }
+    }
+    if (!is_common && thirdPartyNoticesFile.exists()) {
+        from(thirdPartyNoticesFile) {
             rename { "${it}_${base.archivesName.get()}" }
         }
     }
@@ -844,6 +860,11 @@ if (use_shadow) {
         }
         if (!is_common && licenseFile.exists()) {
             from(licenseFile) {
+                rename { "${it}_${base.archivesName.get()}" }
+            }
+        }
+        if (!is_common && thirdPartyNoticesFile.exists()) {
+            from(thirdPartyNoticesFile) {
                 rename { "${it}_${base.archivesName.get()}" }
             }
         }
